@@ -113,7 +113,7 @@ export function PoolDetailsDialog({
                 >
                   <X className="size-4" />
                 </button>
-                <CoHostCard pool={pool} />
+                <CoHostCard pool={pool} onClose={onClose} />
               </div>
             ) : (
               <DetailsBody
@@ -322,7 +322,7 @@ function HostControls({
   const link =
     pool.inviteUrl ??
     (typeof window !== 'undefined'
-      ? `${window.location.origin}/dashboard#marketplace`
+      ? `${window.location.origin}/marketplace`
       : '')
 
   const changeVisibility = async (nextPublic: boolean) => {

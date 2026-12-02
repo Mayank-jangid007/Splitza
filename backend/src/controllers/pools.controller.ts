@@ -240,6 +240,7 @@ export async function handleGetMyPools(
       return {
         id: p.id,
         name: p.customName || p.platformConfigId || "Split Pool",
+        hostId: p.hostId,
         host: m.role === "HOST" ? "You" : p.host.name,
         pricePerSeat: Number(p.pricePerSeat),
         maxSeats: p.maxSeats,

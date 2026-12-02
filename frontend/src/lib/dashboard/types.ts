@@ -7,6 +7,8 @@ export interface Pool {
   name: string
   logoUrl?: string
   host: string
+  /** The pool host's user id (used to open a chat with them). */
+  hostId?: string
   role: 'host' | 'member'
   isPrivate: boolean
   capacity: number

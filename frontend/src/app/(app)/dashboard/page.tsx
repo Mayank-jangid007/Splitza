@@ -2,11 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { SharePage, type LaunchPlanDetails } from "@/components/share-page";
 import { poolsApi, type Pool as ApiPool } from "@/lib/api";
-import { Marketplace } from "@/components/splitza/marketplace";
+import { Hero } from "@/components/splitza/hero";
 import { PoolsSection } from "@/components/splitza/pools-section";
-import { Home } from "@/components/splitza/home";
 import { PoolDetailsDialog } from "@/components/dashboard/pool-details-dialog";
 import { useAuth } from "@/context/AuthContext";
 import type { Pool as SplitzaPool } from "@/lib/splitza";
@@ -64,6 +62,7 @@ function apiPoolToUIPool(p: ApiPool): Pool {
     name: poolName,
     logoUrl: logoKey ? LOGO_MAP[logoKey] : undefined,
     host: p.host || p.hostName || "Host",
+    hostId: p.hostId,
     role: p.role === "HOST" ? "host" : "member",
     isPrivate: p.visibility === "PRIVATE",
     capacity: p.maxSeats,
@@ -106,10 +105,10 @@ function apiPoolToSplitzaPool(p: ApiPool): SplitzaPool {
 // ---------------------------------------------------------------------------
 const ROUTES: DashboardRoutes = {
   home: "/",
-  marketplace: "/dashboard#marketplace",
+  marketplace: "/marketplace",
   myPools: "/dashboard",
-  createPlan: "/dashboard#create",
-  sharePlan: "/dashboard#create",
+  createPlan: "/create",
+  sharePlan: "/create",
   ledger: "/ledger",
   pool: "/pools/:id",
   invites: "/pools/:id/invites",
@@ -119,14 +118,10 @@ const ROUTES: DashboardRoutes = {
 // Page component
 // ---------------------------------------------------------------------------
 export default function Dashboard() {
-  const { user, loading, consent, logout } = useAuth();
+  const { user, loading, consent } = useAuth();
   const router = useRouter();
   const userName = user?.name?.split(" ")[0] ?? "there";
-  const userEmail = user?.email ?? "you@splitza.app";
-  const userAvatarUrl = user?.avatarUrl ?? null;
 
-  const [isSharing, setIsSharing] = useState(false);
-  const [isBrowsing, setIsBrowsing] = useState(false);
   const [pools, setPools] = useState<ApiPool[]>([]);
   const [poolsLoading, setPoolsLoading] = useState(true);
   const [selectedPool, setSelectedPool] = useState<Pool | null>(null);
@@ -135,11 +130,13 @@ export default function Dashboard() {
     const params = new URLSearchParams(window.location.search);
     const wantsMarket = params.get("view") === "market";
     const wantsCreate = params.get("create") === "1" || params.get("share") === "1";
-    if (!wantsMarket && !wantsCreate) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (wantsMarket) setIsBrowsing(true);
-    if (wantsCreate) setIsSharing(true);
-    router.replace("/dashboard", { scroll: false });
+    if (wantsMarket) {
+      router.replace("/marketplace", { scroll: false });
+      return;
+    }
+    if (wantsCreate) {
+      router.replace("/create", { scroll: false });
+    }
   }, [router]);
 
   const fetchPools = useCallback(async () => {
@@ -169,50 +166,6 @@ export default function Dashboard() {
     }
   }, [loading, user, consent, router, fetchPools]);
 
-  const handleLaunch = async (details: LaunchPlanDetails) => {
-    const upi = details.hostUpiId?.trim() ?? "";
-    if (!/^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/.test(upi)) {
-      throw new Error(`Invalid UPI ID "${upi || "(empty)"}". Use a format like yourname@okaxis.`);
-    }
-
-    const seats = details.limit + 1;
-    const monthlyPrice = details.monthlyPrice ?? details.price * Math.max(1, details.limit);
-    const planDays = details.planDays ?? (details.planMonths ?? 1) * 30;
-    const planMonths = Math.max(1, Math.ceil(planDays / 30));
-    const totalPlanCostINR = Math.max(1, Math.round((monthlyPrice / 30) * planDays));
-    const pricePerSeat = Math.max(1, Math.round(totalPlanCostINR / seats));
-
-    let created: Awaited<ReturnType<typeof poolsApi.create>>;
-    try {
-      created = await poolsApi.create({
-        serviceType: "CUSTOM",
-        customName: details.name,
-        totalPlanCostINR,
-        totalSeats: seats,
-        planMonths,
-        planDays,
-        monthlyPlanCost: monthlyPrice,
-        visibility: details.isPrivate ? "PRIVATE" : "PUBLIC",
-        hostUpiId: upi,
-        credentials: details.credentials,
-      });
-    } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : "Failed to create pool. Please try again.";
-      throw new Error(message);
-    }
-
-    await fetchPools();
-    return {
-      poolId: created.data?.poolId ?? "",
-      status: created.data?.status ?? "OPEN",
-      totalSeats: seats,
-      openSeats: Math.max(seats - 1, 0),
-      totalCost: totalPlanCostINR,
-      pricePerSeat: created.data?.pricePerSeat ?? pricePerSeat,
-      inviteUrl: created.data?.inviteUrl ?? null,
-    };
-  };
-
   const handleUpdateVisibility = async (pool: Pool, isPublic: boolean) => {
     await poolsApi.updateVisibility(pool.id, isPublic ? "PUBLIC" : "PRIVATE");
     await fetchPools();
@@ -229,87 +182,32 @@ export default function Dashboard() {
     if (raw) setSelectedPool(apiPoolToUIPool(raw));
   };
 
-  if (loading) {
-    return (
-      <div className="grid min-h-dvh place-items-center bg-cream">
-        <div className="flex flex-col items-center gap-4">
-          <div className="size-12 animate-spin rounded-full border-4 border-ink/20 border-t-ink" />
-          <p className="text-sm font-bold text-ink/60">Loading your dashboard…</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (isSharing) {
-    return (
-      <SharePage
-        dark={false}
-        onBack={() => {
-          void fetchPools();
-          setIsBrowsing(false);
-          setIsSharing(false);
-        }}
-        onLaunch={handleLaunch}
-      />
-    );
-  }
-
   return (
-    <div className="min-h-screen font-neo-body">
-      <Home
-        userName={userName}
-        email={userEmail}
-        avatarUrl={userAvatarUrl}
-        view={isBrowsing ? "market" : "pools"}
-        onView={(view) => setIsBrowsing(view === "market")}
-        onShare={() => setIsSharing(true)}
-        onBrowse={() => setIsBrowsing(true)}
-        onProfile={() => {
-          router.push('/profile')
-        }}
-        onFaq={() => {
-          router.push('/faq')
-        }}
-        onFeedback={() => {
-          router.push('/feedback')
-        }}
-        onLogout={logout}
-      >
-        {isBrowsing ? (
-          <div className="mx-auto max-w-[1320px] px-4 pb-16 pt-10 sm:px-8 sm:pt-14 sm:pb-24">
-            <Marketplace
-              onCreatePlan={() => {
-                setIsBrowsing(false);
-                setIsSharing(true);
-              }}
-              onJoin={() => {
-                void fetchPools();
-              }}
-              onDone={() => {
-                void fetchPools();
-                setIsBrowsing(false);
-              }}
-            />
+    <>
+      <div className="mx-auto max-w-[1320px] px-4 pb-16 pt-10 sm:px-8 sm:pt-14 sm:pb-24">
+        <Hero
+          userName={userName}
+          onShare={() => router.push("/create")}
+          onBrowse={() => router.push("/marketplace")}
+        />
+      </div>
+
+      <div className="mx-auto max-w-[1320px] px-4 pb-16 sm:px-8 sm:pb-24">
+        {poolsLoading ? (
+          <div className="grid gap-6 lg:grid-cols-2" aria-busy="true" aria-label="Loading pools">
+            {[0, 1].map((i) => (
+              <div key={i} className="h-64 animate-pulse rounded-3xl border-2 border-ink/40 bg-paper/70" />
+            ))}
           </div>
         ) : (
-          <div className="mx-auto max-w-[1320px] px-4 pb-16 sm:px-8 sm:pb-24">
-            {poolsLoading ? (
-              <div className="grid gap-6 lg:grid-cols-2" aria-busy="true" aria-label="Loading pools">
-                {[0, 1].map((i) => (
-                  <div key={i} className="h-64 animate-pulse rounded-3xl border-2 border-ink/40 bg-paper/70" />
-                ))}
-              </div>
-            ) : (
-              <PoolsSection
-                pools={pools.map(apiPoolToSplitzaPool)}
-                onOpenPool={handleOpenPool}
-                onShare={() => setIsSharing(true)}
-                onBrowse={() => setIsBrowsing(true)}
-              />
-            )}
-          </div>
+          <PoolsSection
+            pools={pools.map(apiPoolToSplitzaPool)}
+            onOpenPool={handleOpenPool}
+            onShare={() => router.push("/create")}
+            onBrowse={() => router.push("/marketplace")}
+          />
         )}
-      </Home>
+      </div>
 
       <PoolDetailsDialog
         pool={selectedPool}
@@ -318,7 +216,6 @@ export default function Dashboard() {
         onUpdateVisibility={handleUpdateVisibility}
         onDelete={handleDeletePool}
       />
-
-    </div>
+    </>
   );
 }

@@ -28,11 +28,11 @@ const PLATFORMS = ["Netflix", "Spotify", "YouTube", "Canva", "ChatGPT"]
 export default function Home() {
   const { user } = useAuth()
   const startPoolHref = user
-    ? '/dashboard?view=pools&create=1'
-    : `/auth/login?next=${encodeURIComponent('/dashboard?view=pools&create=1')}`
+    ? '/create'
+    : `/auth/login?next=${encodeURIComponent('/create')}`
   const browseSeatsHref = user
-    ? '/dashboard?view=market'
-    : `/auth/login?next=${encodeURIComponent('/dashboard?view=market')}`
+    ? '/marketplace'
+    : `/auth/login?next=${encodeURIComponent('/marketplace')}`
 
   useEffect(() => {
     gsap.registerPlugin(ScrollToPlugin, ScrollTrigger)

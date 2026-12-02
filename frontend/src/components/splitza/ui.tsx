@@ -126,12 +126,14 @@ export function Avatar({
   index = 0,
   size = 32,
   className,
+  backgroundColor,
 }: {
   name: string
   avatarUrl?: string | null
   index?: number
   size?: number
   className?: string
+  backgroundColor?: string
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const showImage = Boolean(avatarUrl) && failedUrl !== avatarUrl
@@ -147,7 +149,7 @@ export function Avatar({
         width: size,
         height: size,
         fontSize: size * 0.34,
-        backgroundColor: AVATAR_TONES[index % AVATAR_TONES.length],
+        backgroundColor: backgroundColor ?? AVATAR_TONES[index % AVATAR_TONES.length],
       }}
     >
       {showImage ? (

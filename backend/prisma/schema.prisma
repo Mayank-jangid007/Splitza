@@ -140,6 +140,9 @@ model User {
   auditLogs          AuditLog[]
   inviteLinks        InviteLink[]
   consents           UserConsent[]
+  hostedChats        ChatConversation[] @relation("ChatHost")
+  memberChats        ChatConversation[] @relation("ChatMember")
+  chatMessages       ChatMessage[]      @relation("ChatSender")
 
   @@index([email])
   @@index([phone])
@@ -238,6 +241,7 @@ model SplitPool {
   escrowLedgers       EscrowLedger[]
   inviteLinks         InviteLink[]
   disputes            Dispute[]
+  chatConversations   ChatConversation[]
 
   @@index([hostId])
   @@index([status])
@@ -303,6 +307,45 @@ model Membership {
   @@index([poolId, status])
   @@index([userId])
   @@map("memberships")
+}
+
+// ─────────────────────────────────────────────
+//  CHAT  (one conversation = host ↔ one member in one pool)
+// ─────────────────────────────────────────────
+
+model ChatConversation {
+  id        String   @id @default(uuid())
+  poolId    String
+  pool      SplitPool @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  hostId    String
+  host      User     @relation("ChatHost", fields: [hostId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    User     @relation("ChatMember", fields: [memberId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages  ChatMessage[]
+
+  @@unique([poolId, hostId, memberId])
+  @@index([hostId])
+  @@index([memberId])
+  @@map("chat_conversations")
+}
+
+model ChatMessage {
+  id             String           @id @default(uuid())
+  conversationId String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User             @relation("ChatSender", fields: [senderId], references: [id], onDelete: Cascade)
+  text           String           @db.Text
+  readAt         DateTime?
+  createdAt      DateTime         @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+  @@map("chat_messages")
 }
 
 // ─────────────────────────────────────────────

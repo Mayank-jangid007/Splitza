@@ -3,6 +3,8 @@
  * Handles all HTTP requests to the Express backend with JWT interceptors.
  */
 
+import type { ChatMessage, ChatPool, Conversation } from "./chat/types";
+
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 // ---------------------------------------------------------------------------
@@ -253,6 +255,7 @@ export type Pool = {
   platformName?: string;
   host?: string;
   hostName?: string;
+  hostId?: string;
   pricePerSeat: number;
   maxSeats: number;
   filledSeats?: number;
@@ -472,6 +475,36 @@ export type TrustVote = {
   voterId: string;
   voter?: User;
   createdAt: string;
+};
+
+// ---------------------------------------------------------------------------
+// Chat API
+// ---------------------------------------------------------------------------
+export const chat = {
+  conversations: (params?: { pool?: string | null; with?: string | null }) => {
+    const query = new URLSearchParams();
+    if (params?.pool) query.set("pool", params.pool);
+    if (params?.with) query.set("with", params.with);
+    const suffix = query.toString();
+    return request<{ ok: boolean; data: { pools: ChatPool[]; conversations: Conversation[] } }>(
+      `/chat/conversations${suffix ? `?${suffix}` : ""}`
+    );
+  },
+
+  sendMessage: (conversationId: string, text: string) =>
+    request<{ ok: boolean; data: ChatMessage }>(
+      `/chat/conversations/${conversationId}/messages`,
+      { method: "POST", body: { text } }
+    ),
+
+  markRead: (conversationId: string) =>
+    request<{ ok: boolean }>(
+      `/chat/conversations/${conversationId}/read`,
+      { method: "POST" }
+    ),
+
+  unreadCount: () =>
+    request<{ ok: boolean; data: { unread: number } }>("/chat/unread"),
 };
 
 // ---------------------------------------------------------------------------

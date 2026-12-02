@@ -10,8 +10,10 @@ import passport from "./services/googleOAuth";
 
 import authRoutes from "./routes/auth";
 import poolsRoutes from "./routes/pools";
+import chatRoutes from "./routes/chat";
 import marketplaceRoutes from "./routes/marketplace";
 import { errorHandler, notFound } from "./middleware/errorHandler";
+import { closeChatWebSocket, initChatWebSocket } from "./lib/chat-hub";
 import { prisma } from "./lib/prisma";
 
 dotenv.config();
@@ -99,6 +101,8 @@ app.get("/api", (_req, res) => {
       auth: "/api/auth/*",
       pools: "/api/pools/*",
       marketplace: "/api/marketplace/*",
+      chat: "/api/chat/*",
+      chatSocket: "/ws/chat",
     },
   });
 });
@@ -106,6 +110,7 @@ app.get("/api", (_req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/pools", poolsRoutes);
 app.use("/api/marketplace", marketplaceRoutes);
+app.use("/api/chat", chatRoutes);
 
 // ---------------------------------------------------------------------------
 // Error Handling
@@ -117,6 +122,7 @@ app.use(errorHandler);
 // HTTP Server
 // ---------------------------------------------------------------------------
 const httpServer = http.createServer(app);
+initChatWebSocket(httpServer);
 
 // Handle bind errors (e.g. a second instance trying to use the same port)
 // gracefully instead of crashing with an unhandled 'error' event.
@@ -166,6 +172,7 @@ startServer();
 // ---------------------------------------------------------------------------
 const shutdown = async () => {
   console.log("\n🛑 Shutting down gracefully...");
+  closeChatWebSocket();
   await prisma.$disconnect();
   httpServer.close(() => process.exit(0));
 };

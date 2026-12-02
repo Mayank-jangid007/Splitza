@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react'
 import type { Pool } from '@/lib/dashboard/types'
-import { getDaysElapsed } from '@/lib/dashboard/pool-utils'
+import { ChatWithHostButton } from '@/components/chat/chat-with-host-button'
 
 const MONO = "font-[family-name:var(--font-space-mono)]"
 const SECTION = `${MONO} text-xs font-bold uppercase tracking-[0.12em] text-[#6b6558]`
@@ -152,7 +152,7 @@ function Timeline({ pool }: { pool: Pool }) {
 }
 
 // ── Report issue section ───────────────────────────────────────
-function ReportIssue() {
+function ReportIssue({ pool, onClose }: { pool: Pool; onClose?: () => void }) {
   const [sent, setSent] = useState(false)
   const onReport = () => {
     // TODO: call API to pause host payout + notify host
@@ -166,13 +166,26 @@ function ReportIssue() {
           : 'Having trouble logging in?'}
       </p>
       {!sent && (
-        <button
-          type="button"
-          onClick={onReport}
-          className={`${MONO} rounded-full border-2 border-[#151515] bg-white px-4 py-2 text-xs font-bold active:translate-x-px active:translate-y-px`}
-        >
-          Report access issue
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {pool.role === 'member' && (
+            <ChatWithHostButton
+              variant="solid"
+              reason="login"
+              poolId={pool.id}
+              hostId={pool.hostId ?? ''}
+              hostName={pool.host}
+              disabled={!pool.hostId}
+              onBeforeNavigate={onClose}
+            />
+          )}
+          <button
+            type="button"
+            onClick={onReport}
+            className={`${MONO} rounded-full border-2 border-[#151515] bg-white px-4 py-2 text-xs font-bold active:translate-x-px active:translate-y-px`}
+          >
+            Report access issue
+          </button>
+        </div>
       )}
     </div>
   )
@@ -183,11 +196,14 @@ interface CoHostCardProps {
   pool: Pool
   /** Credentials from the backend — demo placeholders until real API */
   credentials?: { email: string; password: string }
+  /** Close the modal (used before navigating to chat). */
+  onClose?: () => void
 }
 
-export function CoHostCard({ pool, credentials }: CoHostCardProps) {
+export function CoHostCard({ pool, credentials, onClose }: CoHostCardProps) {
   const email = credentials?.email ?? 'Contact host for access'
   const password = credentials?.password ?? '••••••••••'
+  const isMember = pool.role === 'member'
 
   return (
     <div className="mx-auto w-full overflow-hidden rounded-[36px] border-[2.5px] border-[#151515] bg-[#fbf6ee] shadow-[6px_6px_0_0_#151515]">
@@ -202,9 +218,20 @@ export function CoHostCard({ pool, credentials }: CoHostCardProps) {
         <div className="min-w-0 flex-1">
           <h2 className="text-[28px] font-extrabold leading-none tracking-[-0.03em]">{pool.name}</h2>
           <p className="mt-2 text-base font-medium text-[#4a463d]">Shared by host {pool.host}</p>
-          <span className={`${MONO} mt-3 inline-flex items-center gap-1.5 rounded-full border-2 border-[#151515] bg-[#8de89a] px-3 py-1 text-xs font-bold`}>
-            <span aria-hidden="true">●</span> Active member
-          </span>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className={`${MONO} inline-flex items-center gap-1.5 rounded-full border-2 border-[#151515] bg-[#8de89a] px-3 py-1 text-xs font-bold`}>
+              <span aria-hidden="true">●</span> Active member
+            </span>
+            {isMember && (
+              <ChatWithHostButton
+                poolId={pool.id}
+                hostId={pool.hostId ?? ''}
+                hostName={pool.host}
+                disabled={!pool.hostId}
+                onBeforeNavigate={onClose}
+              />
+            )}
+          </div>
         </div>
       </header>
 
@@ -213,7 +240,7 @@ export function CoHostCard({ pool, credentials }: CoHostCardProps) {
         <Credentials email={email} password={password} />
         <Meta pool={pool} />
         <Timeline pool={pool} />
-        <ReportIssue />
+        <ReportIssue pool={pool} onClose={onClose} />
       </div>
     </div>
   )
